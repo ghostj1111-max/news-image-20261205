@@ -5,7 +5,7 @@ This is a build-time helper only: the entry itself never runs it, never reads a
 font file and never imports Pillow.  It renders printable ASCII plus the em dash
 from the DejaVu fonts (Bitstream Vera licence, see FONT-LICENSE) at the few
 sizes the page uses, packs each glyph's 8-bit coverage mask, compresses the lot
-with zlib and writes it as base85 text between the FONT-DATA markers in main.py.
+with zlib and writes it as one line of base85 text: the FONT_DATA line of main.py.
 
 Usage:  python3 tools/gen_font.py [path/to/main.py]
 """
@@ -22,7 +22,7 @@ from PIL import ImageFont
 
 DEJAVU = Path("/usr/share/fonts/truetype/dejavu")
 
-# name -> (file, pixel size).  Keep in step with the FACES[...] names used in main.py.
+# name -> (file, pixel size).  main.py looks faces up by these names.
 FACES = {
     "title": ("DejaVuSerif-Bold.ttf", 44),
     "lead": ("DejaVuSerif-Bold.ttf", 37),
@@ -55,15 +55,18 @@ def main() -> int:
         blob = pack_face(DEJAVU / fname, size)
         parts.append(struct.pack(">B", len(name)) + name.encode() + struct.pack(">I", len(blob)) + blob)
     packed = base64.b85encode(zlib.compress(b"".join(parts), 9)).decode("ascii")
-    lines = [packed[i:i + 96] for i in range(0, len(packed), 96)]
-    block = "FONT_DATA = (\n" + "".join(f'    "{ln}"\n' for ln in lines) + ")\n"
-
-    src = target.read_text(encoding="utf-8")
-    start = "# --- FONT-DATA START ---\n"
-    end = "# --- FONT-DATA END ---\n"
-    a = src.index(start) + len(start)
-    b = src.index(end)
-    target.write_text(src[:a] + block + src[b:], encoding="utf-8")
+    # base85 never uses '"' or '\\', so the data sits safely in one literal
+    marker = "  # filled in by tools/gen_font.py\n"
+    out = []
+    hits = 0
+    for line in target.read_text(encoding="utf-8").splitlines(keepends=True):
+        if line.startswith("FONT_DATA = ") and line.endswith(marker):
+            line = f'FONT_DATA = "{packed}"{marker}'
+            hits += 1
+        out.append(line)
+    if hits != 1:
+        raise SystemExit(f"expected one FONT_DATA line in {target}, found {hits}")
+    target.write_text("".join(out), encoding="utf-8")
     print(f"wrote {len(packed)} chars of font data into {target}")
     return 0
 

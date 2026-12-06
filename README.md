@@ -43,11 +43,12 @@ it runs and it reads no file.
   source; the program only draws.
 * **Embedded type.** `tools/gen_font.py` rendered printable ASCII from the
   DejaVu fonts at five sizes, once, and stored each glyph's 8-bit coverage in
-  `main.py` as zlib-compressed base85 text. At run time the glyphs are blended
+  `main.py` as one line of zlib-compressed base85 text. At run time the glyphs are blended
   onto the page in integer arithmetic. The entry needs no font file and no
   Pillow; only the generator does.
-* **Its own drawing and PNG encoder.** A flat RGB buffer with rectangles,
-  lines, discs, rings and polygon fills; scanlines are deflated with `zlib`
+* **Its own drawing and PNG encoder.** A flat RGB buffer where every shape
+  (boxes, thick lines, discs, rings, even-odd polygons) is drawn as clipped
+  horizontal spans in integer arithmetic; scanlines are deflated with `zlib`
   and the chunks framed and CRC'd by hand.
 * **Fails loudly.** A headline that would overflow its box, or an image over
   1 MiB, stops the program instead of being clipped.
@@ -58,7 +59,7 @@ it runs and it reads no file.
   python3 main.py && sha256sum /output/entry.png
   ```
 
-  Both print `9d65c0191e02ac8ab6346eb5cd2683693b768d01403f6944f32a272305f9bc71`.
+  Both print `b248f4650792d2b79e197fabb358972301c7720d50ae44475b95992b27f979fc`.
 
 ## Licence
 
